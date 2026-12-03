@@ -1,62 +1,73 @@
 #!/usr/bin/env make
 
-.PHONY: all check clean help run tags test version
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+.DELETE_ON_ERROR:
+MAKEFLAGS += --warn-undefined-variables
+
+.PHONY: all check clean default doc help lint run security style tags test ty update version
 
 .DEFAULT_GOAL := default
 
-CTAGS	:= $(shell which ctags)
-PYTHON	:= $(shell which python3)
-SRCS	:= $(wildcard *.py **/*.py)
-COVERAGE	:= 90
+CTAGS    := $(shell command -v ctags 2>/dev/null || true)
+SRCS     := wordpuzzle.py $(wildcard library/*.py tests/*.py)
+COVERAGE := 90
+TY       := uv run ty
+
+BOLD   := \033[1m
+CYAN   := \033[36m
+GREEN  := \033[32m
+YELLOW := \033[33m
+RESET  := \033[0m
 
 default: check test ## Default goal: check style and lint code, then run unit tests
 
-all:	default run ## Run all checks, then run against test data
+all: default run ## Run all checks, then run against test data
 
 help: ## Show this help message
-	@echo ""
-	@echo "Default goal: ${.DEFAULT_GOAL}"
-	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n\nTargets:\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
-	@echo ""
-	@echo "To initialize and install dependencies managed by uv:"
-	@echo ""
-	@echo "  uv sync"
-	@echo ""
-	@echo "To run commands in the virtual environment:"
-	@echo ""
-	@echo "  uv run <command>"
-	@echo ""
-	uv run python -m wordpuzzle -h
+	@printf "\n$(BOLD)$(YELLOW)Default goal:$(RESET) $(GREEN)$(.DEFAULT_GOAL)$(RESET)\n"
+	@awk 'BEGIN {FS = ":.*##[ \t]*"; printf "\n$(BOLD)$(YELLOW)Usage:$(RESET)\n  make $(CYAN)<target>$(RESET)\n\n$(BOLD)$(YELLOW)Targets:$(RESET)\n"} /^[a-zA-Z_-]+:.*?##/ { printf "  $(CYAN)%-10s$(RESET) %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+	@printf "\n$(BOLD)$(YELLOW)Environment:$(RESET)\n"
+	@printf "  Initialise dependencies: $(GREEN)uv sync$(RESET)\n"
+	@printf "  Run in virtualenv:       $(GREEN)uv run <command>$(RESET)\n"
+	@printf "\n$(BOLD)$(YELLOW)CLI Help:$(RESET)\n"
+	@uv run python -m wordpuzzle -h
 
-check:	tags style lint ## Check code style and lint
+check: tags style lint ty ## Check code style, lint, and types
 
 tags: ## Generate ctags for vim
-ifdef CTAGS
-	# build ctags for vim
+ifneq ($(CTAGS),)
 	ctags --recurse -o tags $(SRCS)
 endif
 
-style: ## Check code style
+style: ## Format code with ruff
 	uv run ruff format
 
-lint: ## Check code style and lint
+lint: ## Lint and auto-fix code with ruff
 	uv run ruff check \
 		--output-format grouped \
 		--fix $(SRCS)
 
+ty: ## Check static typing with ty
+	$(TY) check
+
+security: ## Run bandit security scan
+	uv run bandit --recursive library wordpuzzle.py
+
 test: ## Run unit tests
-	uv run pytest --verbose --cov-fail-under=$(COVERAGE) library/ tests/
+	uv run pytest --verbose --cov-fail-under=$(COVERAGE)
 
 doc: ## Create documentation
+	mkdir -p public
 	uv run pytest \
 		--junitxml=public/pytest_report.xml \
-      		--html=public/pytest_report.html \
+		--html=public/pytest_report.html \
 		--self-contained-html \
-      		--cov \
-      		--cov-report=xml \
+		--cov \
+		--cov-report=xml \
 		--cov-report=html:public/coverage \
 		--cov-fail-under=$(COVERAGE)
-	uv run pdoc library !tests -o public
+	uv run pdoc library -o public
 
 run: ## Run against test data
 	uv run python wordpuzzle.py -s 7 -l cadevrsoi
@@ -69,10 +80,6 @@ update: ## Update dependencies
 	uv sync --upgrade
 
 clean: ## Delete all generated files
-	# clean generated artefacts
-	-$(RM) -rf cover
-	-$(RM) -rf .coverage
-	-$(RM) -rf __pycache__ **/__pycache__
-	-$(RM) -rf .pytest_cache
-	-$(RM) -v **/*.pyc **/*.pyo **/*.py,cover
-	-$(RM) -v *.pyc *.pyo *.py,cover
+	-$(RM) -r cover public .coverage coverage.xml .pytest_cache
+	-$(RM) -r __pycache__ library/__pycache__ tests/__pycache__
+	find . -path ./.venv -prune -o \( -name '*.pyc' -o -name '*.pyo' -o -name '*.py,cover' \) -delete
