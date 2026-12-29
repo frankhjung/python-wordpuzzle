@@ -5,7 +5,7 @@ SHELL := bash
 .DELETE_ON_ERROR:
 MAKEFLAGS += --warn-undefined-variables
 
-.PHONY: all check clean default doc help lint run security style tags test ty update version
+.PHONY: all check clean default doc help lint packages run security style tags test ty update version
 
 .DEFAULT_GOAL := default
 
@@ -71,6 +71,9 @@ doc: ## Create documentation
 
 run: ## Run against test data
 	uv run python wordpuzzle.py -s 7 -l cadevrsoi
+
+packages: ## List installed package versions
+	uv pip list
 
 version: ## Show version
 	uv run python wordpuzzle.py --version

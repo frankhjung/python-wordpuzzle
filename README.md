@@ -80,7 +80,7 @@ uv sync
 This creates a virtual environment and installs all dependencies from
 [pyproject.toml](./pyproject.toml).
 
-List installed packages:
+List installed packages and their versions (or run `make packages`):
 
 ```bash
 uv pip list
@@ -104,6 +104,7 @@ Use `make help` to display coloured targets and CLI usage:
 | `test`     | Run `pytest` with coverage check (`>= 90%`)                 |
 | `doc`      | Generate test reports and `pdoc` HTML docs in `public/`     |
 | `run`      | Run solver against test letters (`-s 7 -l cadevrsoi`)       |
+| `packages` | List installed package versions                             |
 | `version`  | Show application version                                    |
 | `update`   | Check outdated packages and upgrade via `uv`                |
 | `clean`    | Remove generated caches, coverage, and build artefacts      |
